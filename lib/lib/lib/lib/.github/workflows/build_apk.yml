@@ -1,0 +1,44 @@
+name: Build Mosque Hisab APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+
+      - name: Setup Android & Build Release APK
+        run: |
+          mkdir -p /tmp/src_backup
+          cp pubspec.yaml /tmp/src_backup/
+          cp -r lib /tmp/src_backup/
+          flutter create --project-name baitun_noor_hisab --org com.baitunnoor .
+          cp /tmp/src_backup/pubspec.yaml .
+          rm -rf lib test && cp -r /tmp/src_backup/lib .
+          if [ -f android/app/build.gradle.kts ]; then
+            sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 21/g' android/app/build.gradle.kts
+          elif [ -f android/app/build.gradle ]; then
+            sed -i 's/minSdkVersion flutter.minSdkVersion/minSdkVersion 21/g' android/app/build.gradle
+            sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 21/g' android/app/build.gradle
+          fi
+          flutter pub get
+          flutter build apk --release
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: baitun-noor-hisab-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
